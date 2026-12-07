@@ -80,8 +80,19 @@ used for domains on their current DNS backend. It is a separate client: the REST
 authenticates with a single bearer token, keeps no session, and addresses zones by a
 numeric id, so nothing is shared with the legacy CCP client above.
 
-Currently the ACME challenge endpoints are implemented, along with the domain lookup
-they need. The general record surface (zone revisions and changesets) is not covered yet.
+All endpoints of the [OpenAPI specification](https://api.netcup.com/v1/openapi.json)
+are implemented:
+
+| Area | Methods |
+|------|---------|
+| Domains | ``ListDomains``, ``GetDomains``, ``ResolveDomain`` |
+| ACME challenges | ``GetAcmeChallenges``, ``GetAcmeChallenge``, ``AddAcmeChallenge``, ``DeleteAcmeChallenge`` |
+| Zone revisions | ``ListRevisions``, ``CreateRevision``, ``GetRevision``, ``CommitRevision``, ``DeleteRevision`` |
+| Records | ``ListRecords``, ``GetRecord``, ``CreateRecord``, ``DeleteRecord`` |
+| Change sets | ``ApplyChangeSet``, ``ApplyRevisionChangeSet`` |
+| Meta | ``GetRecordTypes``, ``GetOpenAPISpec`` |
+
+### ACME challenges
 
 ```golang
 import (
@@ -122,6 +133,48 @@ func main() {
 	}
 }
 ```
+
+### DNS records
+
+Records live in zone revisions. A change set applies several deletions and creations
+in one call, and with ``AutoCommit`` publishes them right away:
+
+```golang
+_, err := client.ApplyChangeSet(ctx, domain.Id, netcup.ChangeSet{
+	AutoCommit: true,
+	Create: []netcup.RecordInput{
+		{Name: "www", Type: netcup.RecordTypeA, Rdata: "192.0.2.1", Ttl: 3600},
+	},
+})
+```
+
+To review changes before publishing them, work on a revision of your own:
+
+```golang
+revision, err := client.CreateRevision(ctx, domain.Id)
+if err != nil {
+	panic(err)
+}
+
+if _, err := client.CreateRecord(ctx, domain.Id, revision.Identifier, netcup.RecordInput{
+	Name: "@", Type: netcup.RecordTypeMX, Rdata: "10 mail.myowndomain.org.", Ttl: 3600,
+}); err != nil {
+	panic(err)
+}
+
+records, _, err := client.ListRecords(ctx, domain.Id, revision.Identifier)
+if err != nil {
+	panic(err)
+}
+log.Println("records after the change:", records)
+
+// Publish the revision, or discard it with DeleteRevision.
+if _, err := client.CommitRevision(ctx, domain.Id, revision.Identifier); err != nil {
+	panic(err)
+}
+```
+
+### Errors
 
 Errors from the API are returned as ``*APIError``, which carries the HTTP status and the
 messages verbatim. Branch on the code rather than the HTTP status or the message text: an

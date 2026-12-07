@@ -164,6 +164,7 @@ func IsAuthError(err error) bool {
 type response struct {
 	Success bool            `json:"success"`
 	Errors  []Message       `json:"errors"`
+	Meta    *Meta           `json:"meta"`
 	Result  json.RawMessage `json:"result"`
 }
 
@@ -235,19 +236,64 @@ func acmeRecordPath(domainId int, scope string, value string) string {
 		domainId, url.PathEscape(scope), url.PathEscape(value))
 }
 
+// do performs a request and decodes the result of the response envelope.
 func (c *Client) do(ctx context.Context, method string, path string, body interface{}, result interface{}) error {
+	_, err := c.doWithMeta(ctx, method, path, body, result)
+	return err
+}
+
+// doWithMeta is do for the list operations, which also report sorting and
+// pagination. The returned *Meta is nil if the response carries none.
+func (c *Client) doWithMeta(ctx context.Context, method string, path string, body interface{}, result interface{}) (*Meta, error) {
+	status, raw, err := c.send(ctx, method, path, body)
+	if err != nil {
+		return nil, err
+	}
+	// A successful delete answers 204 with no body at all.
+	if len(bytes.TrimSpace(raw)) == 0 {
+		if status >= 400 {
+			return nil, &APIError{StatusCode: status, Method: method, Path: path}
+		}
+		return nil, nil
+	}
+
+	var envelope response
+	if err := json.Unmarshal(raw, &envelope); err != nil {
+		// Not the documented envelope at all, e.g. an error page from a proxy
+		// in front of the API. Carry the body so there is something to debug.
+		return nil, fmt.Errorf("unable to decode %s %s response (HTTP %d): %w: %s",
+			method, path, status, err, excerpt(raw))
+	}
+	if !envelope.Success {
+		return nil, &APIError{
+			StatusCode: status,
+			Method:     method,
+			Path:       path,
+			Errors:     envelope.Errors,
+		}
+	}
+	if result != nil && len(envelope.Result) > 0 {
+		if err := json.Unmarshal(envelope.Result, result); err != nil {
+			return nil, fmt.Errorf("unable to decode %s %s result: %w", method, path, err)
+		}
+	}
+	return envelope.Meta, nil
+}
+
+// send performs a request and returns the status and the undecoded body.
+func (c *Client) send(ctx context.Context, method string, path string, body interface{}) (int, []byte, error) {
 	var payload io.Reader
 	if body != nil {
 		encoded, err := json.Marshal(body)
 		if err != nil {
-			return err
+			return 0, nil, err
 		}
 		payload = bytes.NewReader(encoded)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, method, c.endpoint+"/"+path, payload)
 	if err != nil {
-		return err
+		return 0, nil, err
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -257,41 +303,15 @@ func (c *Client) do(ctx context.Context, method string, path string, body interf
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return err
+		return 0, nil, err
 	}
 	defer resp.Body.Close()
 
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return fmt.Errorf("unable to read %s %s response: %w", method, path, err)
+		return 0, nil, fmt.Errorf("unable to read %s %s response: %w", method, path, err)
 	}
-	// A successful delete answers 204 with no body at all.
-	if len(bytes.TrimSpace(raw)) == 0 {
-		if resp.StatusCode >= 400 {
-			return &APIError{StatusCode: resp.StatusCode, Method: method, Path: path}
-		}
-		return nil
-	}
-
-	var envelope response
-	if err := json.Unmarshal(raw, &envelope); err != nil {
-		// Not the documented envelope at all, e.g. an error page from a proxy
-		// in front of the API. Carry the body so there is something to debug.
-		return fmt.Errorf("unable to decode %s %s response (HTTP %d): %w: %s",
-			method, path, resp.StatusCode, err, excerpt(raw))
-	}
-	if !envelope.Success {
-		return &APIError{
-			StatusCode: resp.StatusCode,
-			Method:     method,
-			Path:       path,
-			Errors:     envelope.Errors,
-		}
-	}
-	if result != nil && len(envelope.Result) > 0 {
-		return json.Unmarshal(envelope.Result, result)
-	}
-	return nil
+	return resp.StatusCode, raw, nil
 }
 
 // ResolveDomain finds the domain of the account that owns the given name, by
