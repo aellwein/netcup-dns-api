@@ -18,8 +18,9 @@ import (
 //
 //	NETCUP_API_KEY=... NETCUP_TEST_DOMAIN=example.com go test ./pkg/rest/... -run Integration -v
 //
-// They create and remove TXT records under _acme-challenge.netcup-itest.<domain>
-// in the given zone, and touch nothing else.
+// They create and remove TXT records named netcup-itest and
+// _acme-challenge.netcup-itest in the given zone, which includes committing new
+// zone revisions. Use a domain where that is acceptable.
 const integrationScope = "netcup-itest"
 
 func integrationClient(t *testing.T) (*Client, string) {
@@ -130,4 +131,91 @@ func TestIntegrationResolveDomainInvalidKey(t *testing.T) {
 	require.Error(t, err)
 	assert.True(t, IsAuthError(err), "expected authenticationError, got %v", err)
 	assert.False(t, IsNotFound(err))
+}
+
+// The read-only endpoints that need no particular zone content.
+func TestIntegrationReadOnly(t *testing.T) {
+	client, domainName := integrationClient(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	types, err := client.GetRecordTypes(ctx)
+	require.NoError(t, err)
+	assert.Contains(t, types, RecordTypeTXT)
+
+	spec, err := client.GetOpenAPISpec(ctx)
+	require.NoError(t, err)
+	assert.Contains(t, string(spec), "/v1/domain")
+
+	domains, _, err := client.ListDomains(ctx, &DomainListOptions{Fqdn: domainName})
+	require.NoError(t, err)
+	require.Len(t, domains, 1)
+
+	revisions, _, err := client.ListRevisions(ctx, domains[0].Id, nil)
+	require.NoError(t, err)
+	require.NotEmpty(t, revisions)
+	revision, err := client.GetRevision(ctx, domains[0].Id, revisions[0].Identifier)
+	require.NoError(t, err)
+	assert.Equal(t, revisions[0].Identifier, revision.Identifier)
+	t.Logf("%d revisions, first has state %q", len(revisions), revision.State)
+}
+
+// Creates a revision, edits records in it and discards it again. Nothing is
+// committed, so the published zone stays as it is.
+func TestIntegrationRevisionDraft(t *testing.T) {
+	client, domainName := integrationClient(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	domain, err := client.ResolveDomain(ctx, domainName)
+	require.NoError(t, err)
+
+	revision, err := client.CreateRevision(ctx, domain.Id)
+	require.NoError(t, err)
+	t.Logf("created revision with state %q", revision.State)
+	defer func() {
+		if err := client.DeleteRevision(context.Background(), domain.Id, revision.Identifier); err != nil {
+			t.Errorf("cleanup failed, revision may remain: %v", err)
+		}
+	}()
+
+	input := RecordInput{Name: integrationScope, Type: RecordTypeTXT, Rdata: keyAuthorization(t), Ttl: 3600}
+	created, err := client.CreateRecord(ctx, domain.Id, revision.Identifier, input)
+	require.NoError(t, err)
+
+	record, err := client.GetRecord(ctx, domain.Id, revision.Identifier, created.Identifier)
+	require.NoError(t, err)
+	assert.Equal(t, input.Name, record.Name)
+	assert.Contains(t, record.Rdata, input.Rdata)
+
+	records, meta, err := client.ListRecords(ctx, domain.Id, revision.Identifier)
+	require.NoError(t, err)
+	assert.NotEmpty(t, records)
+	if meta != nil && meta.Pagination != nil {
+		t.Logf("record listing pagination: %+v", *meta.Pagination)
+	}
+
+	require.NoError(t, client.DeleteRecord(ctx, domain.Id, revision.Identifier, created.Identifier))
+
+	_, err = client.ApplyRevisionChangeSet(ctx, domain.Id, revision.Identifier,
+		ChangeSet{Create: []RecordInput{input}})
+	require.NoError(t, err)
+}
+
+// Publishes a TXT record through a change set and removes it again. This
+// commits to the live zone.
+func TestIntegrationChangeSet(t *testing.T) {
+	client, domainName := integrationClient(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	domain, err := client.ResolveDomain(ctx, domainName)
+	require.NoError(t, err)
+
+	records := []RecordInput{{Name: integrationScope, Type: RecordTypeTXT, Rdata: keyAuthorization(t), Ttl: 3600}}
+	_, err = client.ApplyChangeSet(ctx, domain.Id, ChangeSet{AutoCommit: true, Create: records})
+	require.NoError(t, err)
+
+	_, err = client.ApplyChangeSet(ctx, domain.Id, ChangeSet{AutoCommit: true, Delete: records})
+	require.NoError(t, err, "cleanup failed, TXT record %s may remain", integrationScope)
 }
