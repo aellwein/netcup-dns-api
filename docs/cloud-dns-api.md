@@ -1,9 +1,25 @@
-# REST API
+# CloudDNS API
 
-The REST API is netcup's newer DNS API, used for domains on the current DNS backend. The package
-is `github.com/aellwein/netcup-dns-api/pkg/rest/v1`.
+The CloudDNS API is netcup's newer DNS API, used for domains on the current DNS backend. The package
+is `github.com/aellwein/netcup-dns-api/pkg/rest/v1`, and it talks to `https://api.netcup.com/v1`.
 
-It needs only an API key. There is no session, so there is nothing to log out of.
+It needs only an API key, which is sent as a bearer token. There is no session, so there is nothing
+to log out of. It is a separate client from the [legacy CCP API](legacy-api.md), and the two share
+no code or state.
+
+## Implemented endpoints
+
+The client covers the CloudDNS API as documented in the [netcup API documentation](https://www.netcup.com/en/helpcenter/documentation/netcup-api).
+The endpoints are:
+
+* **Domains:** ``ListDomains``, ``GetDomains``, ``ResolveDomain``
+* **ACME challenges:** ``GetAcmeChallenges``, ``GetAcmeChallenge``, ``AddAcmeChallenge``,
+  ``DeleteAcmeChallenge``
+* **Zone revisions:** ``ListRevisions``, ``CreateRevision``, ``GetRevision``, ``CommitRevision``,
+  ``DeleteRevision``
+* **Records:** ``ListRecords``, ``GetRecord``, ``CreateRecord``, ``DeleteRecord``
+* **Change sets:** ``ApplyChangeSet``, ``ApplyRevisionChangeSet``
+* **Meta:** ``GetRecordTypes``, ``GetOpenAPISpec``
 
 ```go
 client := netcup.NewClient("myApiKey", nil)
@@ -99,3 +115,4 @@ change can take about a minute to reach all of netcup's nameservers. If your pro
 change to be visible, check DNS, as described in [Troubleshooting](troubleshooting.md).
 
 For failed calls, see [Handling errors](error-handling.md).
+

@@ -4,207 +4,71 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/aellwein/netcup-dns-api/badge)](https://scorecard.dev/viewer/?uri=github.com/aellwein/netcup-dns-api)
 [![GitHub release (latest SemVer)](https://img.shields.io/github/v/release/aellwein/netcup-dns-api)](https://github.com/aellwein/netcup-dns-api/releases/latest)
 
-netcup-dns-api
-==============
+# netcup-dns-api
 
-Implementation for [netcup DNS API](https://www.netcup-wiki.de/wiki/DNS_API) in Golang.
+A Go library for the DNS APIs of [netcup](https://www.netcup.eu). netcup offers two DNS APIs, and
+this library has one client for each. Pick the one that matches the DNS backend of your domain:
 
-All DNS API is implemented:
-* ``login``
-* ``logout``
-* ``infoDnsZone``
-* ``infoDnsRecords``
-* ``updateDnsZone``
-* ``updateDnsRecords``
+| API            | Package       | Authentication                         | Used for                           |
+| -------------- | ------------- | -------------------------------------- | ---------------------------------- |
+| Legacy CCP API | `pkg/v1`      | Customer number, API key, and password | Domains on the legacy DNS backend  |
+| CloudDNS API   | `pkg/rest/v1` | API key as bearer token                | Domains on the current DNS backend |
 
+The two clients share no code or state.
 
-Example Usage
--------------
+## What is implemented
 
-```golang
-import (
-	"log"
+- **Legacy CCP API** (`pkg/v1`): all six operations of the legacy API: `login`, `logout`,
+  `infoDnsZone`, `infoDnsRecords`, `updateDnsZone`, and `updateDnsRecords`.
+- **CloudDNS API** (`pkg/rest/v1`): the endpoints of the [netcup API documentation](https://www.netcup.com/en/helpcenter/documentation/netcup-api),
+  covering domains, ACME challenges, zone revisions, records, and change sets.
 
-	netcup "github.com/aellwein/netcup-dns-api/pkg/v1"
-)
+The full list of methods for each API is in the documentation.
 
-func main() {
-	client := netcup.NewNetcupDnsClient(12345, "myApiKey", "mySecretApiPassword")
+## Quick start
 
-	// Login to the API
-	session, err := client.Login()
-	if err != nil {
-		panic(err)
-	}
-	defer session.Logout()
+Read a zone with the legacy API:
 
-	if zone, err := session.InfoDnsZone("myowndomain.org"); err != nil {
-		panic(err)
-	} else {
-		log.Println("DNS zone:", zone)
-	}
-}
-```
-This should give you an output like:
-```
-DNS zone: { "DomainName": "myowndomain.org", "Ttl": "...", "Serial": "...", "Refresh": "...", "Retry": "...", "Expire": "...", "DnsSecStatus": false
-```
+```go
+client := netcup.NewNetcupDnsClient(12345, "myApiKey", "mySecretApiPassword")
 
-Error Handling
---------------
-
-Usually one would expect an ``err`` set only in case of a "hard" or _non-recoverable_ error. This is true 
-for a technical type of error, like failed REST API call or a broken network connection, but the 
-Netcup API may set status to "error" in some cases, where you would rather 
-[assume a warning](https://github.com/mrueg/external-dns-netcup-webhook/issues/5#issuecomment-1913528766).
-In such case, the last response from Netcup API is preserved inside the ``NetcupSession`` and can be examined: 
-
-```golang
-recs, err := session.InfoDnsRecords("myowndomain.org")
-if err != nil {
-	if session.LastResponse != nil && 
-		sess.LastResponse.Status == string(netcup.StatusError) &&
-		sess.LastResponse.StatusCode == 5029 {
-			// no records are found in the DNS zone - Netcup indicates an error here.
-			println("no error")
-		} else {
-			return fmt.Errorf("non-recoverable error on InfoDnsRecords: %v", err)
-		}
-}
-```
-
-New netcup REST API
--------------------
-
-``pkg/rest/v1`` implements netcup's newer REST API at ``https://api.netcup.com/v1``,
-used for domains on their current DNS backend. It is a separate client: the REST API
-authenticates with a single bearer token, keeps no session, and addresses zones by a
-numeric id, so nothing is shared with the legacy CCP client above.
-
-All endpoints of the [OpenAPI specification](https://api.netcup.com/v1/openapi.json)
-are implemented:
-
-| Area            | Methods                                                                                        |
-| --------------- | ---------------------------------------------------------------------------------------------- |
-| Domains         | ``ListDomains``, ``GetDomains``, ``ResolveDomain``                                             |
-| ACME challenges | ``GetAcmeChallenges``, ``GetAcmeChallenge``, ``AddAcmeChallenge``, ``DeleteAcmeChallenge``     |
-| Zone revisions  | ``ListRevisions``, ``CreateRevision``, ``GetRevision``, ``CommitRevision``, ``DeleteRevision`` |
-| Records         | ``ListRecords``, ``GetRecord``, ``CreateRecord``, ``DeleteRecord``                             |
-| Change sets     | ``ApplyChangeSet``, ``ApplyRevisionChangeSet``                                                 |
-| Meta            | ``GetRecordTypes``, ``GetOpenAPISpec``                                                         |
-
-### ACME challenges
-
-```golang
-import (
-	"context"
-	"log"
-
-	netcup "github.com/aellwein/netcup-dns-api/pkg/rest/v1"
-)
-
-func main() {
-	client := netcup.NewClient("myApiKey", nil)
-	ctx := context.Background()
-
-	// The ACME key authorization digest, 43 characters of base64url. With
-	// cert-manager this is the Key of the ChallengeRequest.
-	digest := "odeFPdrsdv0DkYkJO27cpRGWydB05G9xxXJa9QZwv2Q"
-
-	// Find the zone that owns the challenge name, longest match first, so a
-	// delegated subzone wins over its parent.
-	domain, err := client.ResolveDomain(ctx, "_acme-challenge.host.myowndomain.org")
-	if err != nil {
-		panic(err)
-	}
-
-	scope, err := netcup.AcmeScope("_acme-challenge.host.myowndomain.org", domain.Fqdn)
-	if err != nil {
-		panic(err)
-	}
-
-	// Adding is idempotent, so this may be called repeatedly for the same value.
-	if _, err := client.AddAcmeChallenge(ctx, domain.Id, scope, digest); err != nil {
-		panic(err)
-	}
-	log.Println("challenge record created")
-
-	if err := client.DeleteAcmeChallenge(ctx, domain.Id, scope, digest); err != nil && !netcup.IsNotFound(err) {
-		panic(err)
-	}
-}
-```
-
-### DNS records
-
-Records live in zone revisions. A change set applies several deletions and creations
-in one call, and with ``AutoCommit`` publishes them right away:
-
-```golang
-_, err := client.ApplyChangeSet(ctx, domain.Id, netcup.ChangeSet{
-	AutoCommit: true,
-	Create: []netcup.RecordInput{
-		{Name: "www", Type: netcup.RecordTypeA, Rdata: "192.0.2.1", Ttl: 3600},
-	},
-})
-```
-
-To review changes before publishing them, work on a revision of your own:
-
-```golang
-revision, err := client.CreateRevision(ctx, domain.Id)
+session, err := client.Login()
 if err != nil {
 	panic(err)
 }
+defer session.Logout()
 
-if _, err := client.CreateRecord(ctx, domain.Id, revision.Identifier, netcup.RecordInput{
-	Name: "@", Type: netcup.RecordTypeMX, Rdata: "10 mail.myowndomain.org.", Ttl: 3600,
-}); err != nil {
-	panic(err)
-}
-
-records, _, err := client.ListRecords(ctx, domain.Id, revision.Identifier)
+zone, err := session.InfoDnsZone("example.org")
 if err != nil {
 	panic(err)
 }
-log.Println("records after the change:", records)
-
-// Publish the revision, or discard it with DeleteRevision.
-if _, err := client.CommitRevision(ctx, domain.Id, revision.Identifier); err != nil {
-	panic(err)
-}
+log.Println("DNS zone:", zone)
 ```
 
-### Errors
+Find the zone for an ACME challenge with the CloudDNS API:
 
-Errors from the API are returned as ``*APIError``, which carries the HTTP status and the
-messages verbatim. Branch on the code rather than the HTTP status or the message text: an
-invalid API key is answered with HTTP 400 rather than 401, and the human-readable messages
-are reused generics.
+```go
+client := netcup.NewClient("myApiKey", nil)
+ctx := context.Background()
 
-```golang
-if _, err := client.GetDomains(ctx, "myowndomain.org"); err != nil {
-	switch {
-	case netcup.IsAuthError(err):
-		// the API key was rejected
-	case netcup.IsNotFound(err):
-		// no such domain in this account
-	default:
-		var apiErr *netcup.APIError
-		if errors.As(err, &apiErr) {
-			log.Println("netcup reported:", apiErr.Errors)
-		}
-	}
-}
+domain, err := client.ResolveDomain(ctx, "_acme-challenge.host.example.org")
 ```
 
-Note on deployment: a created challenge record reports ``status: "deployed"`` within a
-second or two, but only becomes resolvable on the authoritative nameservers roughly a
-minute later, and not on all of them at once. The status is therefore not a signal that
-the challenge is ready to be validated; check DNS if you need to know that.
+## Documentation
 
-License
--------
+The documentation is in [`docs/`](docs/README.md):
+
+- [Getting started](docs/getting-started.md): install the library and make a first call.
+- [Legacy CCP API](docs/legacy-api.md): sessions, operations, and options.
+- [CloudDNS API](docs/cloud-dns-api.md): the endpoints, ACME challenges, revisions, and records.
+- [Handling errors](docs/error-handling.md): telling a real failure from an expected answer.
+- [Troubleshooting](docs/troubleshooting.md): common problems and what to check.
+- [Verifying releases](docs/verifying-releases.md): checking the signatures of a release.
+- [Development](docs/development.md): building, testing, and contributing.
+
+The [changelog](CHANGELOG.md) lists the changes of each release.
+
+## License
 
 [MIT License](LICENSE)
 

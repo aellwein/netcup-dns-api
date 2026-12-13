@@ -25,9 +25,9 @@ if err != nil {
 Code `5029` means that the zone has no records. Other codes are real errors, and you should
 return them.
 
-## REST API: branch on the error
+## CloudDNS API: branch on the error
 
-The REST client returns an `*APIError` that carries the HTTP status and the messages from the API.
+The CloudDNS client returns an `*APIError` that carries the HTTP status and the messages from the API.
 Use the helper functions to check for the cases you care about:
 
 ```go
