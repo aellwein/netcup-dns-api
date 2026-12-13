@@ -2,6 +2,7 @@
 [![codecov](https://codecov.io/gh/aellwein/netcup-dns-api/graph/badge.svg?token=JWDZP4JX2P)](https://codecov.io/gh/aellwein/netcup-dns-api)
 ![GitHub](https://img.shields.io/github/license/aellwein/netcup-dns-api)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/aellwein/netcup-dns-api/badge)](https://scorecard.dev/viewer/?uri=github.com/aellwein/netcup-dns-api)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18110/badge)](https://www.bestpractices.dev/projects/18110)
 [![GitHub release (latest SemVer)](https://img.shields.io/github/v/release/aellwein/netcup-dns-api)](https://github.com/aellwein/netcup-dns-api/releases/latest)
 
 # netcup-dns-api
