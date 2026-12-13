@@ -84,14 +84,14 @@ numeric id, so nothing is shared with the legacy CCP client above.
 All endpoints of the [OpenAPI specification](https://api.netcup.com/v1/openapi.json)
 are implemented:
 
-| Area | Methods |
-|------|---------|
-| Domains | ``ListDomains``, ``GetDomains``, ``ResolveDomain`` |
-| ACME challenges | ``GetAcmeChallenges``, ``GetAcmeChallenge``, ``AddAcmeChallenge``, ``DeleteAcmeChallenge`` |
-| Zone revisions | ``ListRevisions``, ``CreateRevision``, ``GetRevision``, ``CommitRevision``, ``DeleteRevision`` |
-| Records | ``ListRecords``, ``GetRecord``, ``CreateRecord``, ``DeleteRecord`` |
-| Change sets | ``ApplyChangeSet``, ``ApplyRevisionChangeSet`` |
-| Meta | ``GetRecordTypes``, ``GetOpenAPISpec`` |
+| Area            | Methods                                                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------- |
+| Domains         | ``ListDomains``, ``GetDomains``, ``ResolveDomain``                                             |
+| ACME challenges | ``GetAcmeChallenges``, ``GetAcmeChallenge``, ``AddAcmeChallenge``, ``DeleteAcmeChallenge``     |
+| Zone revisions  | ``ListRevisions``, ``CreateRevision``, ``GetRevision``, ``CommitRevision``, ``DeleteRevision`` |
+| Records         | ``ListRecords``, ``GetRecord``, ``CreateRecord``, ``DeleteRecord``                             |
+| Change sets     | ``ApplyChangeSet``, ``ApplyRevisionChangeSet``                                                 |
+| Meta            | ``GetRecordTypes``, ``GetOpenAPISpec``                                                         |
 
 ### ACME challenges
 
@@ -207,3 +207,4 @@ License
 -------
 
 [MIT License](LICENSE)
+
