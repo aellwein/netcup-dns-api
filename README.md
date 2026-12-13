@@ -64,9 +64,15 @@ The documentation is in [`docs/`](docs/README.md):
 - [Handling errors](docs/error-handling.md): telling a real failure from an expected answer.
 - [Troubleshooting](docs/troubleshooting.md): common problems and what to check.
 - [Verifying releases](docs/verifying-releases.md): checking the signatures of a release.
-- [Development](docs/development.md): building, testing, and contributing.
+- [Development](docs/development.md): building and testing the library.
 
-The [changelog](CHANGELOG.md) lists the changes of each release.
+The [API reference](https://pkg.go.dev/github.com/aellwein/netcup-dns-api) is on pkg.go.dev. The
+[changelog](CHANGELOG.md) lists the changes of each release.
+
+## Contributing and security
+
+- [Contributing](CONTRIBUTING.md): how to report a bug, and what a change needs before it is merged.
+- [Security policy](SECURITY.md): how to report a vulnerability privately.
 
 ## License
 

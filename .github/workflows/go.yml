@@ -30,8 +30,24 @@ jobs:
       - name: Build
         run: go build ./...
 
+      - name: Vet
+        run: go vet ./...
+
+      - name: Check formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "not gofmt-formatted:"
+            echo "$unformatted"
+            exit 1
+          fi
+
       - name: Test
         run: go test ./...
+
+      - name: Test with race detector
+        if: matrix.go == 'stable'
+        run: go test -race ./...
   codecov:
     name: codecov
     runs-on: ubuntu-latest
