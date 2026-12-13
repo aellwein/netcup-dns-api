@@ -6,7 +6,10 @@ the package is `github.com/aellwein/netcup-dns-api/pkg/v1`.
 It works with a session: you log in with your customer number, API key, and API password, make
 calls within the session, and log out when you are done.
 
-## Methods
+## Implemented operations
+
+The client talks to the legacy endpoint `https://ccp.netcup.net/run/webservice/servers/endpoint.php`.
+All six operations of the legacy API are implemented:
 
 | Method             | What it does                                                          |
 | ------------------ | --------------------------------------------------------------------- |

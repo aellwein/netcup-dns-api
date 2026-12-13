@@ -20,7 +20,7 @@ The library has two packages, and you import the one that matches your API:
 | Package        | Import path                                      | API                          |
 | -------------- | ------------------------------------------------ | ---------------------------- |
 | Legacy CCP API | `github.com/aellwein/netcup-dns-api/pkg/v1`      | Session login, the older API |
-| REST API       | `github.com/aellwein/netcup-dns-api/pkg/rest/v1` | API key, the newer API       |
+| CloudDNS API   | `github.com/aellwein/netcup-dns-api/pkg/rest/v1` | API key, the newer API       |
 
 ## First call: read a zone (legacy API)
 
@@ -53,7 +53,7 @@ func main() {
 Replace `12345`, `myApiKey`, and the password with your own values, and `example.org` with a
 domain of your account. The session stays open until `Logout` is called, so always call it.
 
-## First call: list domains (REST API)
+## First call: list domains (CloudDNS API)
 
 ```go
 package main
@@ -78,11 +78,12 @@ func main() {
 }
 ```
 
-The REST client needs no login and no logout. Pass a `context.Context` to every call, so you can
+The CloudDNS client needs no login and no logout. Pass a `context.Context` to every call, so you can
 cancel a call that takes too long.
 
 ## Next steps
 
-- Use the REST client for ACME challenges and records: [REST API](rest-api.md).
+- Use the CloudDNS client for ACME challenges and records: [CloudDNS API](cloud-dns-api.md).
 - When a call returns an error that you expect, read [Handling errors](error-handling.md).
+
 

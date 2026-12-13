@@ -5,12 +5,12 @@
 - Check the customer number, API key, and API password for typos, and that there is no extra
   whitespace at the start or end.
 - Check that API access is enabled for your account in the netcup control panel.
-- For the REST API, check that the key has not been revoked or regenerated.
+- For the CloudDNS API, check that the key has not been revoked or regenerated.
 
 ## A domain is not found
 
 - Check the spelling of the domain, and that it belongs to the account you are using.
-- For the REST API, use `ResolveDomain` with the full name of the record. It finds the zone that
+- For the CloudDNS API, use `ResolveDomain` with the full name of the record. It finds the zone that
   owns the name, which may be a subzone.
 
 ## A new record is not visible yet
@@ -35,8 +35,8 @@ An empty zone is reported as an error with code `5029`. This is an answer, not a
 
 ## A call hangs
 
-- Pass a context with a timeout, as shown in [REST API](rest-api.md).
-- The default HTTP client of the REST client has a timeout. Check whether your network blocks
+- Pass a context with a timeout, as shown in [CloudDNS API](cloud-dns-api.md).
+- The default HTTP client of the CloudDNS client has a timeout. Check whether your network blocks
   `api.netcup.com`.
 
 ## Reporting a problem
