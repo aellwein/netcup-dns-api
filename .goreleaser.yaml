@@ -1,0 +1,22 @@
+# This is a library, so there are no binaries to build. goreleaser is used to
+# create the GitHub release, the source archive, and the checksum file that the
+# release workflow signs.
+version: 2
+
+project_name: netcup-dns-api
+
+builds:
+  - skip: true
+
+source:
+  enabled: true
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: github
+
+release:
+  draft: true
+  mode: keep-existing
